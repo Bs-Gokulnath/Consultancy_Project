@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr
 from jose import JWTError
+from pymongo.errors import PyMongoError
 
 from app.db import user_collection
 from app.core.security import generate_otp, store_otp, verify_otp, create_token, decode_token
@@ -55,7 +56,10 @@ async def signup_send_otp(req: EmailRequest):
     if user_collection is None:
         raise HTTPException(status_code=503, detail="Database not connected")
 
-    existing = user_collection.find_one({"email": req.email})
+    try:
+        existing = user_collection.find_one({"email": req.email})
+    except PyMongoError as e:
+        raise HTTPException(status_code=503, detail=f"Database error: {str(e)}")
     if existing:
         raise HTTPException(status_code=400, detail="User already exists")
 
@@ -78,7 +82,10 @@ async def signup_verify_otp(req: OTPVerifyRequest):
     if not result["valid"]:
         raise HTTPException(status_code=400, detail=result["message"])
 
-    existing = user_collection.find_one({"email": req.email})
+    try:
+        existing = user_collection.find_one({"email": req.email})
+    except PyMongoError as e:
+        raise HTTPException(status_code=503, detail=f"Database error: {str(e)}")
     if existing:
         raise HTTPException(status_code=400, detail="User already exists")
 
@@ -91,7 +98,10 @@ async def signup_verify_otp(req: OTPVerifyRequest):
         "createdAt": datetime.utcnow(),
         "updatedAt": datetime.utcnow(),
     }
-    user_collection.insert_one(user_doc)
+    try:
+        user_collection.insert_one(user_doc)
+    except PyMongoError as e:
+        raise HTTPException(status_code=503, detail=f"Database error: {str(e)}")
 
     token = create_token({"userId": str(user_doc.get("_id", "")), "email": req.email, "role": "user"})
 
@@ -109,7 +119,11 @@ async def login_send_otp(req: EmailRequest):
     if user_collection is None:
         raise HTTPException(status_code=503, detail="Database not connected")
 
-    user = user_collection.find_one({"email": req.email})
+    try:
+        user = user_collection.find_one({"email": req.email})
+    except PyMongoError as e:
+        raise HTTPException(status_code=503, detail=f"Database error: {str(e)}")
+
     if not user:
         raise HTTPException(status_code=404, detail="User not found. Please contact administrator for access.")
     if not user.get("isActive", True):
@@ -134,7 +148,10 @@ async def login_verify_otp(req: OTPVerifyRequest):
     if not result["valid"]:
         raise HTTPException(status_code=400, detail=result["message"])
 
-    user = user_collection.find_one({"email": req.email})
+    try:
+        user = user_collection.find_one({"email": req.email})
+    except PyMongoError as e:
+        raise HTTPException(status_code=503, detail=f"Database error: {str(e)}")
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if not user.get("isActive", True):
