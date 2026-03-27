@@ -59,9 +59,10 @@ interface Props {
 
 const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
+    const label = payload[0].payload.name || payload[0].payload.label || payload[0].name;
     return (
       <div className="bg-white px-4 py-3 rounded-lg shadow-xl border border-gray-200">
-        <p className="text-sm font-semibold text-gray-900">{payload[0].name}</p>
+        <p className="text-sm font-semibold text-gray-900">{label}</p>
         <p className="text-sm text-gray-700 mt-1">
           Value: <span className="font-bold text-red-600">{payload[0].value}</span>
           {payload[0].payload.percentage != null && (
